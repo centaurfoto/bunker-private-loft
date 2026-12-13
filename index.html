@@ -148,6 +148,7 @@ document.getElementById('bunker-consent-no').addEventListener('click',()=>choose
 document.getElementById('bunker-consent-settings').addEventListener('click',()=>{box.hidden=false});
 const stored=read();consent=stored==='yes';box.hidden=stored!==null;if(consent)init();
 document.addEventListener('click',function(event){
+ if(event.defaultPrevented)return;
  const link=event.target.closest('a[href]');if(!link||!consent)return;
  const href=link.getAttribute('href')||'';
  if(!href.startsWith('mailto:bunkerprivat@gmail.com')&&!href.startsWith('https://wa.me/36705523616')&&!href.startsWith('tel:+36705523616'))return;
