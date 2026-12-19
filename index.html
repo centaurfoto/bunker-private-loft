@@ -117,42 +117,86 @@ document.querySelectorAll('.gallery a').forEach(link => {
 #bunker-consent{position:fixed;bottom:18px;left:18px;right:18px;z-index:80;max-width:760px;margin:auto;padding:22px;background:#211a15;border:1px solid #c4a17b;color:#f0e6d8;box-shadow:0 10px 40px #0009;font-size:14px;line-height:1.6}
 #bunker-consent p{margin:0 0 14px}#bunker-consent a{text-decoration:underline}
 #bunker-consent button,#bunker-consent-settings{font:inherit;cursor:pointer;border:1px solid #c4a17b;background:transparent;color:inherit;padding:10px 16px}
-#bunker-consent .choices{display:flex;gap:12px;flex-wrap:wrap}#bunker-consent-settings{padding:0;border:0;text-decoration:underline}
+#bunker-consent .measurement-options{display:grid;gap:8px;margin:0 0 14px}#bunker-consent .measurement-options label{display:flex;align-items:center;gap:8px;cursor:pointer}#bunker-consent .measurement-options input{width:18px;height:18px;accent-color:#c4a17b}#bunker-consent .choices{display:flex;gap:12px;flex-wrap:wrap}#bunker-consent-settings{padding:0;border:0;text-decoration:underline}
 </style>
-<aside id="bunker-consent" aria-label="Hirdetési mérés beállítása" hidden>
-<p><strong>Engedélyezed a hirdetési mérést?</strong><br>Hozzájárulásoddal a Google Ads sütiket használ, hogy mérjük a hirdetésből érkező látogatásokat és a kapcsolatfelvételi gombokra kattintásokat. A Google technikai és kattintási adatokat kap; az üzeneted tartalmát és elérhetőségedet nem küldjük el. Személyre szabott hirdetést nem használunk. A döntésedet ezen az eszközön megjegyezzük, és a láblécben bármikor módosíthatod. <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">A Google adatkezelése</a></p>
-<div class="choices"><button type="button" id="bunker-consent-no">Elutasítom</button><button type="button" id="bunker-consent-yes">Engedélyezem</button></div>
+<aside id="bunker-consent" aria-label="Mérési beállítások" hidden>
+<p><strong>Mérési beállítások</strong><br>A látogatottság és a hirdetések eredményessége külön engedélyezhető. A Google a kiválasztott méréshez sütiket és technikai adatokat használ. Az üzeneted tartalmát és elérhetőségedet nem küldjük el. Személyre szabott hirdetést nem használunk. A döntésedet a láblécben bármikor módosíthatod. <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">A Google adatkezelése</a></p>
+<div class="measurement-options">
+<label><input type="checkbox" id="bunker-consent-ga"> Látogatottság (Google Analytics)</label>
+<label><input type="checkbox" id="bunker-consent-ads"> Hirdetésmérés (Google Ads)</label>
+</div>
+<div class="choices"><button type="button" id="bunker-consent-no">Mindkettőt elutasítom</button><button type="button" id="bunker-consent-yes">Beállítások mentése</button></div>
 </aside>
 <script>(()=>{'use strict';
-const key='bunker_ads_consent_v1', box=document.getElementById('bunker-consent');
-let consent=false, loaded=false;
-function read(){try{return localStorage.getItem(key)}catch(e){return null}}
-function save(value){try{localStorage.setItem(key,value)}catch(e){}}
+const gaId='G-Y35FE142VP', adsId='AW-435208673';
+const adsKey='bunker_ads_consent_v1', gaKey='bunker_analytics_measurement_v1';
+const box=document.getElementById('bunker-consent'), gaBox=document.getElementById('bunker-consent-ga'), adsBox=document.getElementById('bunker-consent-ads');
+function read(key){try{return localStorage.getItem(key)}catch(e){return null}}
+function save(key,allow){try{localStorage.setItem(key,allow?'yes':'no');return true}catch(e){return false}}
+let gaOn=read(gaKey)==='yes', adsOn=read(adsKey)==='yes', loaded=false, gaConfigured=false, adsConfigured=false;
+function consent(){return {ad_storage:adsOn?'granted':'denied',analytics_storage:gaOn?'granted':'denied',ad_user_data:'denied',ad_personalization:'denied'}}
+function cleanPage(){
+ const source=new URL(window.location.href), page=new URL('/',source.origin);
+ if(adsOn)for(const key of ['gclid','gbraid','wbraid']){
+  const value=source.searchParams.get(key);
+  if(value&&/^[A-Za-z0-9_-]{1,250}$/.test(value))page.searchParams.set(key,value);
+ }
+ return page.href;
+}
+function cleanReferrer(){try{return document.referrer?new URL(document.referrer).origin+'/':''}catch(e){return ''}}
 function init(){
- if(loaded)return; loaded=true;
- window.dataLayer=window.dataLayer||[];
- window.gtag=function(){window.dataLayer.push(arguments)};
- window.gtag('consent','default',{ad_storage:'granted',analytics_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
- window.gtag('js',new Date());
- window.gtag('set','ads_data_redaction',true);
- window.gtag('config','AW-435208673',{allow_ad_personalization_signals:false,send_page_view:false});
- const tag=document.createElement('script');tag.async=true;tag.src='https://www.googletagmanager.com/gtag/js?id=AW-435208673';document.head.appendChild(tag);
+ if(!gaOn&&!adsOn)return;
+ let script;
+ if(!loaded){
+  loaded=true;
+  window.dataLayer=window.dataLayer||[];
+  window.gtag=function(){window.dataLayer.push(arguments)};
+  window.gtag('consent','default',consent());
+  window.gtag('js',new Date());
+  window.gtag('set','ads_data_redaction',true);
+  script=document.createElement('script');script.async=true;
+  script.src='https://www.googletagmanager.com/gtag/js?id='+(adsOn?adsId:gaId);
+ }else window.gtag('consent','update',consent());
+ if(adsOn&&!adsConfigured){
+  adsConfigured=true;
+  window.gtag('config',adsId,{allow_ad_personalization_signals:false,send_page_view:false});
+ }
+ if(gaOn&&!gaConfigured){
+  gaConfigured=true;
+  window.gtag('config',gaId,{allow_google_signals:false,allow_ad_personalization_signals:false,cookie_prefix:'bunker_analytics',cookie_domain:'none',cookie_expires:7776000,page_location:cleanPage(),page_referrer:cleanReferrer(),page_title:'BUNKER Private Loft',send_page_view:true});
+ }
+ if(script)document.head.appendChild(script);
 }
-function choose(allow){
- consent=allow;save(allow?'yes':'no');box.hidden=true;
- if(allow){init();window.gtag('consent','update',{ad_storage:'granted',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied'})}
- else if(window.gtag){window.gtag('consent','update',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied'})}
+function clearAnalyticsCookies(){
+ for(const pair of document.cookie.split(';')){
+  const name=pair.split('=')[0].trim();
+  if(/^bunker_analytics_[A-Za-z0-9_]+$/.test(name))document.cookie=name+'=; Max-Age=0; Path=/; Secure; SameSite=Lax';
+ }
 }
-document.getElementById('bunker-consent-yes').addEventListener('click',()=>choose(true));
-document.getElementById('bunker-consent-no').addEventListener('click',()=>choose(false));
-document.getElementById('bunker-consent-settings').addEventListener('click',()=>{box.hidden=false});
-const stored=read();consent=stored==='yes';box.hidden=stored!==null;if(consent)init();
+function choose(nextGa,nextAds){
+ const stopGa=gaOn&&!nextGa, stopAds=adsOn&&!nextAds;
+ gaOn=nextGa;adsOn=nextAds;
+ const gaSaved=save(gaKey,gaOn),adsSaved=save(adsKey,adsOn);
+ box.hidden=true;
+ window['ga-disable-'+gaId]=!gaOn;
+ if(stopGa)clearAnalyticsCookies();
+ if((stopGa||stopAds)&&window.gtag)window.gtag('consent','update',consent());
+ if((stopGa||stopAds)&&gaSaved&&adsSaved){window.location.reload();return}
+ init();
+}
+function show(){gaBox.checked=gaOn;adsBox.checked=adsOn;box.hidden=false}
+document.getElementById('bunker-consent-yes').addEventListener('click',()=>choose(gaBox.checked,adsBox.checked));
+document.getElementById('bunker-consent-no').addEventListener('click',()=>choose(false,false));
+document.getElementById('bunker-consent-settings').addEventListener('click',show);
+window['ga-disable-'+gaId]=!gaOn;
+if(read(gaKey)===null||read(adsKey)===null)show();
+init();
 document.addEventListener('click',function(event){
  if(event.defaultPrevented)return;
- const link=event.target.closest('a[href]');if(!link||!consent)return;
+ const link=event.target.closest('a[href]');if(!link||!adsOn)return;
  const href=link.getAttribute('href')||'';
  if(!href.startsWith('mailto:bunkerprivat@gmail.com')&&!href.startsWith('https://wa.me/36705523616')&&!href.startsWith('tel:+36705523616'))return;
  try{if(sessionStorage.getItem('bunker_contact_counted'))return;sessionStorage.setItem('bunker_contact_counted','1')}catch(e){}
- init();window.gtag('event','conversion',{send_to:'AW-435208673/ZWbLCK-PubEdEOGDw88B'});
+ window.gtag('event','conversion',{send_to:'AW-435208673/ZWbLCK-PubEdEOGDw88B'});
 });
 })();</script><script>(()=>{'use strict';const choice=document.getElementById('booking-prep-choice');document.querySelectorAll('[data-booking-channel]').forEach(link=>link.addEventListener('click',event=>{const selected=choice.value;if(!selected){event.preventDefault();choice.focus();choice.reportValidity();return;}const body='Tervezett érkezés:\nIdőtartam:\nElőkészítést kérek (díjmentes): '+selected;if(link.dataset.bookingChannel==='whatsapp'){link.href='https://wa.me/36705523616?text='+encodeURIComponent('Szia! A BUNKER szabad időpontjai érdekelnének.\n'+body);}else{link.href='mailto:bunkerprivat@gmail.com?subject='+encodeURIComponent('BUNKER foglalási érdeklődés')+'&body='+encodeURIComponent(body);}}));})();</script></body></html>
